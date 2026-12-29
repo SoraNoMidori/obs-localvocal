@@ -20,7 +20,7 @@ ModelDownloader::ModelDownloader(const ModelInfo &model_info,
 				 download_finished_callback_t download_finished_callback_,
 				 QWidget *parent)
 	: QDialog(parent),
-	  download_finished_callback(download_finished_callback_)
+	  download_finished_callback(download_finished_callback_), mPrepareToClose(false)
 {
 	this->setWindowTitle("LocalVocal: Downloading model...");
 	this->setWindowFlags(Qt::Dialog | Qt::WindowTitleHint | Qt::CustomizeWindowHint);
@@ -133,6 +133,11 @@ std::string get_filename_from_url(const std::string &url)
 void ModelDownloadWorker::download_model()
 {
 	char *config_folder = obs_module_config_path("models");
+	if (!config_folder) {
+		obs_log(LOG_ERROR, "Config folder not set.");
+		emit download_error("Config folder not set.");
+		return;
+	}
 #ifdef _WIN32
 	// convert mbstring to wstring
 	int count = MultiByteToWideChar(CP_UTF8, 0, config_folder, strlen(config_folder), NULL, 0);
@@ -210,15 +215,24 @@ void ModelDownloadWorker::download_model()
 			// Follow redirects
 			curl_easy_setopt(curl, CURLOPT_FOLLOWLOCATION, 1L);
 			CURLcode res = curl_easy_perform(curl);
-			if (res != CURLE_OK) {
-				obs_log(LOG_ERROR, "Failed to download model file %s.",
-					model_filename.c_str());
-				emit download_error("Failed to download model file.");
-			}
 			fclose(fp);
+			if (res != CURLE_OK) {
+				obs_log(LOG_ERROR, "Failed to download model file %s: %s",
+					model_filename.c_str(), curl_easy_strerror(res));
+				// Remove partial file so a retry can re-download it
+				std::error_code ec;
+				std::filesystem::remove(model_file_save_path, ec);
+				emit download_error("Failed to download model file.");
+				return;
+			}
 
 			if (!valid_hash(model_file_save_path, model_download_file.sha256)) {
+				obs_log(LOG_ERROR, "Removing corrupted model file: %s",
+					model_file_save_path.c_str());
+				std::error_code ec;
+				std::filesystem::remove(model_file_save_path, ec);
 				emit download_error("Downloaded model has invalid hash");
+				return;
 			}
 		}
 		curl_easy_cleanup(curl);
@@ -265,7 +279,7 @@ bool ModelDownloadWorker::valid_hash(std::string path, std::string hash)
 			return false;
 		}
 	} catch (const std::exception &e) {
-		obs_log(LOG_ERROR, "Error calculating hash for model - ", e.what());
+		obs_log(LOG_ERROR, "Error calculating hash for model: %s", e.what());
 		return false;
 	}
 }

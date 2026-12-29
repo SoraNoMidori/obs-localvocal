@@ -49,6 +49,10 @@ std::optional<std::filesystem::path> model_path(const ModelInfo &model_info,
 std::optional<std::filesystem::path> model_data_path(const ModelInfo &model_info)
 {
 	char *data_folder = obs_module_file("models");
+	if (!data_folder) {
+		obs_log(LOG_INFO, "Data folder not set.");
+		return std::nullopt;
+	}
 
 	obs_log(LOG_INFO, "Checking if model '%s' exists in data...",
 		model_info.friendly_name.c_str());
@@ -136,7 +140,15 @@ void download_coreml_encoder_model_if_available(
 	try {
 		obs_log(LOG_DEBUG, "Checking for CoreML encoder model for %s",
 			bin_model_info.friendly_name.c_str());
-		auto model_path = std::filesystem::path(find_model_bin_file(bin_model_info));
+		const std::string bin_model_file = find_model_bin_file(bin_model_info);
+		if (bin_model_file.empty()) {
+			obs_log(LOG_ERROR,
+				"Model file missing for '%s', cannot install CoreML encoder",
+				bin_model_info.friendly_name.c_str());
+			download_finished_callback();
+			return;
+		}
+		auto model_path = std::filesystem::path(bin_model_file);
 		auto bin_model_folder = model_path.parent_path();
 		auto model_stem = model_path.stem().string();
 		obs_log(LOG_DEBUG, "Model stem: %s", model_stem.c_str());
