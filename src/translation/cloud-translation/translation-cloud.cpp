@@ -55,6 +55,8 @@ std::string translate_cloud(const CloudTranslatorConfig &config, const std::stri
 		return result;
 	} catch (const TranslationError &e) {
 		obs_log(LOG_ERROR, "Translation error: %s\n", e.what());
+	} catch (const std::exception &e) {
+		obs_log(LOG_ERROR, "Unexpected translation error: %s", e.what());
 	}
 	return "";
 }

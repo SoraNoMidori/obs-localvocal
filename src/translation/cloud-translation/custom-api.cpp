@@ -46,7 +46,7 @@ std::string CustomApiTranslator::translate(const std::string &text, const std::s
 								 curl_easy_cleanup);
 
 	if (!curl) {
-		throw std::runtime_error("Failed to initialize CURL session");
+		throw TranslationError("Failed to initialize CURL session");
 	}
 
 	// Set up curl options
@@ -77,7 +77,14 @@ std::string CustomApiTranslator::translate(const std::string &text, const std::s
 				       curl_easy_strerror(res));
 	}
 
-	obs_log(400, "Response from custom API: %s", response.c_str());
+	// Check HTTP response code before parsing the body
+	long response_code = 0;
+	curl_easy_getinfo(curl.get(), CURLINFO_RESPONSE_CODE, &response_code);
+	if (response_code >= 400) {
+		throw TranslationError("HTTP error: " + std::to_string(response_code));
+	}
+
+	obs_log(LOG_DEBUG, "Response from custom API: %s", response.c_str());
 
 	return parseResponse(response);
 }
