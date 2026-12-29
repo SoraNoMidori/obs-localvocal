@@ -537,7 +537,9 @@ void output_packet_added_callback(obs_output_t *output, struct encoder_packet *p
 				gf.latency_to_video_in_msecs, gf.send_frequency_hz,
 				util_mul_div64(1000000000ULL, voi->fps_den, voi->fps_num));
 			uint8_t track_index = 0;
-			// FIXME: this may be too lazy, i.e. languages should probably be locked in the signal handler instead
+			// active_languages is stable here: it is only modified in
+			// transcription_filter_update() under webvtt_settings_mutex, and
+			// this signal handler runs while holding active_outputs_mutex.
 			for (auto &lang : gf.active_languages) {
 				auto lang_it = whisper_available_lang.find(lang);
 				if (lang_it == whisper_available_lang.end()) {
