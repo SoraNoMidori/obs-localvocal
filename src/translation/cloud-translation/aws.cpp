@@ -154,6 +154,7 @@ std::string AWSTranslator::translate(const std::string &text, const std::string 
 		curl_easy_setopt(curl.get(), CURLOPT_POSTFIELDS, payload.c_str());
 		curl_easy_setopt(curl.get(), CURLOPT_WRITEFUNCTION, CurlHelper::WriteCallback);
 		curl_easy_setopt(curl.get(), CURLOPT_WRITEDATA, &response);
+		curl_easy_setopt(curl.get(), CURLOPT_TIMEOUT, 30L);
 
 		// Set headers
 		struct curl_slist *header_list = nullptr;
